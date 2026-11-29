@@ -13,27 +13,102 @@
     
     <!-- шапка з навігацією по предметах -->
     <header class="site-header">
-        <h1>Органайзер конспектів</h1>
-        <nav>
-            <ul>
-                <li><a href="#math">Вища математика</a></li>
-                <li><a href="#programming">Програмування</a></li>
-                <li><a href="#databases">Бази даних</a></li>
-                <li><a href="#networks">Мережі</a></li>
-                <li><a href="#algorithms">Алгоритми</a></li>
-            </ul>
+        <h1><a href="#/" data-link style="color: inherit; text-decoration: none;">Органайзер конспектів</a></h1>
+        <nav class="main-nav">
+            <a href="#/" data-link>Усі конспекти</a>
+            <a href="#/subject/Вища%20математика" data-link>Вища математика</a>
+            <a href="#/subject/Програмування" data-link>Програмування</a>
+            <a href="#/subject/Бази%20даних" data-link>Бази даних</a>
+            <a href="#/subject/Комп'ютерні%20мережі" data-link>Мережі</a>
+            <a href="#/subject/Алгоритми" data-link>Алгоритми</a>
         </nav>
     </header>
     
     <div class="page-layout">
         <main id="app">
-            <section class="subject-section">
-                <h2>{{ editingId ? 'Редагувати конспект' : 'Додати новий конспект' }}</h2>
-                <form @submit.prevent="saveNote" class="note-form">
-                    <div class="form-group">
-                        <label for="subject-select">Предмет:</label>
-                        <select id="subject-select" v-model="form.subject" required>
-                            <option value="">-- Оберіть предмет --</option>
+            <!-- сторінка 404 (неіснуючий маршрут) -->
+            <section v-if="currentView === 'not-found'" class="subject-section">
+                <h2>404 — Сторінку не знайдено</h2>
+                <p>За адресою <code>{{ currentPath }}</code> нічого немає.</p>
+                <p><a href="#/" data-link>← Повернутися на головну</a></p>
+            </section>
+
+            <!-- сторінка деталей одного конспекту -->
+            <section v-else-if="currentView === 'detail'" class="subject-section">
+                <p><a href="#/" data-link>← Назад до списку конспектів</a></p>
+
+                <article v-if="activeNote" class="card" :class="{ 'exam-soon': activeNote.learned }" style="margin-top: 12px;">
+                    <h2>{{ activeNote.title }}</h2>
+                    <p><strong>Предмет:</strong> <a :href="'#/subject/' + encodeURIComponent(activeNote.subject)" data-link>{{ activeNote.subject }}</a></p>
+                    <p><strong>Кількість сторінок:</strong> {{ activeNote.pages }}</p>
+                    <p><strong>Дата створення:</strong> {{ activeNote.date }}</p>
+                    <p><strong>Статус:</strong> {{ activeNote.learned ? '✅ Вивчено' : '📖 Ще не вивчено' }}</p>
+                    <p v-if="activeNote.text" style="margin-top: 10px;"><strong>Зміст конспекту:</strong><br>{{ activeNote.text }}</p>
+
+                    <div style="margin-top: 14px; display: flex; gap: 8px;">
+                        <button type="button" @click="toggleLearned(activeNote.id)">
+                            {{ activeNote.learned ? 'Позначити як невивчений' : 'Позначити як вивчений' }}
+                        </button>
+                    </div>
+                </article>
+
+                <div v-else style="margin-top: 12px;">
+                    <h2>Конспект не знайдено</h2>
+                    <p>Конспект із таким ID відсутній у базі даних.</p>
+                </div>
+            </section>
+
+            <!-- головна сторінка-->
+            <template v-else>
+                <section class="subject-section">
+                    <h2>{{ editingId ? 'Редагувати конспект' : 'Додати новий конспект' }}</h2>
+                    <form @submit.prevent="saveNote" class="note-form">
+                        <div class="form-group">
+                            <label for="subject-select">Предмет:</label>
+                            <select id="subject-select" v-model="form.subject" required>
+                                <option value="">-- Оберіть предмет --</option>
+                                <option value="Вища математика">Вища математика</option>
+                                <option value="Програмування">Програмування</option>
+                                <option value="Бази даних">Бази даних</option>
+                                <option value="Комп'ютерні мережі">Комп'ютерні мережі</option>
+                                <option value="Алгоритми">Алгоритми</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="topic-input">Тема конспекту:</label>
+                            <input type="text" id="topic-input" v-model.trim="form.title" required minlength="3" placeholder="Наприклад: Тема 2: Матриці">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="text-input">Короткий зміст:</label>
+                            <input type="text" id="text-input" v-model.trim="form.text" placeholder="Основні тези або формули">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="pages-input">Кількість сторінок:</label>
+                            <input type="number" id="pages-input" v-model.number="form.pages" required min="1" placeholder="15">
+                        </div>
+
+                        <button type="submit" class="btn-submit">
+                            {{ editingId ? 'Зберегти зміни' : 'Додати конспект' }}
+                        </button>
+                        <button v-if="editingId" type="button" @click="cancelEdit" style="margin-left: 8px;">
+                            Скасувати
+                        </button>
+                    </form>
+                </section>
+
+                <section class="subject-section">
+                    <h2>Список конспектів</h2>
+                    <p v-if="dbError" style="color: #b00020; background: #fdecea; padding: 10px; border-radius: 6px; font-weight: bold;">
+                            ⚠️ {{ dbError }}
+                    </p>
+
+                    <div class="form-group" style="margin-bottom: 12px;">
+                        <label for="filter-subject">Фільтр за предметом:</label>
+                        <select id="filter-subject" v-model="selectedSubject">
+                            <option value="">Усі предмети</option>
                             <option value="Вища математика">Вища математика</option>
                             <option value="Програмування">Програмування</option>
                             <option value="Бази даних">Бази даних</option>
@@ -42,75 +117,34 @@
                         </select>
                     </div>
 
-                    <div class="form-group">
-                        <label for="topic-input">Тема конспекту:</label>
-                        <input type="text" id="topic-input" v-model.trim="form.title" required minlength="3" placeholder="Наприклад: Тема 2: Матриці">
+                    <div class="progress-wrapper">
+                        <div class="progress-header">
+                            <span>Прогрес вивчення ({{ selectedSubject || 'усі предмети' }}):</span>
+                            <strong>{{ learnedPercent }}% ({{ learnedCount }} із {{ filteredNotes.length }})</strong>
+                        </div>
+                        <div class="progress-bar">
+                            <div
+                                class="progress-bar__fill"
+                                :class="{ 'progress-bar__fill--complete': learnedPercent === 100 }"
+                                :style="{ width: learnedPercent + '%' }"
+                            ></div>
+                        </div>
                     </div>
 
-                    <div class="form-group">
-                        <label for="text-input">Короткий зміст:</label>
-                        <input type="text" id="text-input" v-model.trim="form.text" placeholder="Основні тези або формули">
+                    <p id="notes-count">Показано конспектів: {{ filteredNotes.length }} із {{ notes.length }}</p>
+
+                    <div id="notes-list" class="cards-grid">
+                        <note-summary
+                            v-for="note in filteredNotes"
+                            :key="note.id"
+                            :note="note"
+                            @toggle-learned="toggleLearned"
+                            @edit-note="startEdit"
+                            @delete-note="deleteNote"
+                        ></note-summary>
                     </div>
-
-                    <div class="form-group">
-                        <label for="pages-input">Кількість сторінок:</label>
-                        <input type="number" id="pages-input" v-model.number="form.pages" required min="1" placeholder="15">
-                    </div>
-
-                    <button type="submit" class="btn-submit">
-                        {{ editingId ? 'Зберегти зміни' : 'Додати конспект' }}
-                    </button>
-                    <button v-if="editingId" type="button" @click="cancelEdit" style="margin-left: 8px;">
-                        Скасувати
-                    </button>
-                </form>
-            </section>
-
-            <section class="subject-section">
-                <h2>Список конспектів</h2>
-                <p v-if="dbError" style="color: #b00020; background: #fdecea; padding: 10px; border-radius: 6px; font-weight: bold;">
-                        ⚠️ {{ dbError }}
-                </p>
-
-                <div class="form-group" style="margin-bottom: 12px;">
-                    <label for="filter-subject">Фільтр за предметом:</label>
-                    <select id="filter-subject" v-model="selectedSubject">
-                        <option value="">Усі предмети</option>
-                        <option value="Вища математика">Вища математика</option>
-                        <option value="Програмування">Програмування</option>
-                        <option value="Бази даних">Бази даних</option>
-                        <option value="Комп'ютерні мережі">Комп'ютерні мережі</option>
-                        <option value="Алгоритми">Алгоритми</option>
-                    </select>
-                </div>
-
-                <div class="progress-wrapper">
-                    <div class="progress-header">
-                        <span>Прогрес вивчення ({{ selectedSubject || 'усі предмети' }}):</span>
-                        <strong>{{ learnedPercent }}% ({{ learnedCount }} із {{ filteredNotes.length }})</strong>
-                    </div>
-                    <div class="progress-bar">
-                        <div
-                            class="progress-bar__fill"
-                            :class="{ 'progress-bar__fill--complete': learnedPercent === 100 }"
-                            :style="{ width: learnedPercent + '%' }"
-                        ></div>
-                    </div>
-                </div>
-
-                <p id="notes-count">Показано конспектів: {{ filteredNotes.length }} із {{ notes.length }}</p>
-
-                <div id="notes-list" class="cards-grid">
-                    <note-summary
-                        v-for="note in filteredNotes"
-                        :key="note.id"
-                        :note="note"
-                        @toggle-learned="toggleLearned"
-                        @edit-note="startEdit"
-                        @delete-note="deleteNote"
-                    ></note-summary>
-                </div>
-            </section>
+                </section>
+            </template>
         </main>
         
         <!-- блок перегляду обраного конспекту -->

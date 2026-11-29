@@ -172,13 +172,47 @@ const NoteSummary = {
             <p v-if="note.text">{{ note.text }}</p>
             <p><small>Дата: {{ note.date }}</small></p>
             <p>{{ note.learned ? '✅ Вивчено' : '📖 Ще не вивчено' }}</p>
-            <div style="margin-top: 8px; display: flex; gap: 8px;">
+            <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
+                <a :href="'#/notes/' + note.id" data-link @click.stop>Відкрити</a>
                 <button type="button" @click.stop="$emit('editNote', note)">Редагувати</button>
                 <button type="button" @click.stop="$emit('deleteNote', note.id)">Видалити</button>
             </div>
         </article>
     `
 };
+
+// маршрути для SPA
+const routes = [
+    { path: '/', view: 'renderHome' },
+    { path: '/notes/:id', view: 'renderNoteDetail' },
+    { path: '/subject/:subject', view: 'renderSubject' }
+];
+
+// зіставлення поточного шляху з таблицею маршрутів і витяг параметрів
+function matchRoute(path) {
+    const cleanPath = path.split('?')[0];
+    const pathParts = cleanPath.split('/').filter(Boolean);
+
+    for (const route of routes) {
+        const routeParts = route.path.split('/').filter(Boolean);
+        if (routeParts.length !== pathParts.length) continue;
+
+        const params = {};
+        const isMatch = routeParts.every((part, i) => {
+            if (part.startsWith(':')) {
+                params[part.slice(1)] = decodeURIComponent(pathParts[i]);
+                return true;
+            }
+            return part === pathParts[i];
+        });
+
+        if (isMatch) {
+            return { view: route.view, params };
+        }
+    }
+
+    return null;
+}
 
 const app = Vue.createApp({
     components: {
@@ -190,6 +224,9 @@ const app = Vue.createApp({
             dbError: '',
             selectedSubject: '',
             editingId: null,
+            currentView: 'home',
+            currentPath: '/',
+            activeNoteId: null,
             form: {
                 subject: '',
                 title: '',
@@ -200,23 +237,75 @@ const app = Vue.createApp({
     },
     async mounted() {
         await this.initDB();
+        this.handleRoute();
+        window.addEventListener('hashchange', this.handleRoute);
+
+        // перехоплення кліків за внутрішніми посиланнями з атрибутом data-link
+        document.addEventListener('click', (event) => {
+            const link = event.target.closest('a[data-link]');
+            if (!link) return;
+            event.preventDefault();
+            const href = link.getAttribute('href');
+            if (href) {
+                window.location.hash = href;
+            }
+        });
     },
     computed: {
         filteredNotes() {
             if (!this.selectedSubject) return this.notes;
             return this.notes.filter((note) => note.subject === this.selectedSubject);
         },
-        //кількість вивчених конспектів у поточному списку
+        // кількості вивчених конспектів у поточному списку
         learnedCount() {
             return this.filteredNotes.filter((note) => note.learned).length;
         },
-        //відсоток вивчених конспектів прогрес-бару
+        // відсоткок вивчених конспектів для прогрес-бару
         learnedPercent() {
             if (this.filteredNotes.length === 0) return 0;
             return Math.round((this.learnedCount / this.filteredNotes.length) * 100);
+        },
+        // пошук обраного конспекту за id для сторінки деталей (/notes/:id)
+        activeNote() {
+            return this.notes.find((note) => String(note.id) === String(this.activeNoteId)) || null;
         }
     },
     methods: {
+        // визначення поточного маршруту за location.hash та виклик відповідної view-функції
+        handleRoute() {
+            const path = window.location.hash.slice(1) || '/';
+            this.currentPath = path;
+
+            const matched = matchRoute(path);
+            if (!matched) {
+                this.renderNotFound();
+                return;
+            }
+
+            this[matched.view](matched.params);
+        },
+        // View-функція головної сторінки (/)
+        renderHome() {
+            this.currentView = 'home';
+            this.selectedSubject = '';
+            this.activeNoteId = null;
+        },
+        // View-функція фільтрації за предметом (/subject/:subject)
+        renderSubject(params) {
+            this.currentView = 'home';
+            this.selectedSubject = params.subject || '';
+            this.activeNoteId = null;
+        },
+        // View-функція деталей одного конспекту (/notes/:id)
+        renderNoteDetail(params) {
+            this.currentView = 'detail';
+            this.activeNoteId = params.id;
+        },
+        // View-функція сторінки 404 (неіснуючий маршрут)
+        renderNotFound() {
+            this.currentView = 'not-found';
+            this.activeNoteId = null;
+        },
         async initDB() {
             try {
                 await migrateFromLocalStorage();
