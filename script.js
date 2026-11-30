@@ -1,5 +1,5 @@
 //обрано фреймворк Vue 3, оскільки він підключається одним CDN-скриптом без збірки та Babel і дозволяє декларативно керувати станом списку.
-const API_URL = 'https://jsonplaceholder.typicode.com/posts?userId=2';
+const API_URL = '/api/notes';
 console.log('script.js підключено');
 
 //те що було у минулих практичних, я видалив 
@@ -312,7 +312,13 @@ const app = Vue.createApp({
                 let items = await getAllItems();
 
                 if (items.length === 0) {
-                    for (const item of DEFAULT_NOTES) {
+                    const response = await fetch(API_URL);
+                    if (!response.ok) {
+                        throw new Error(`HTTP помилка сервера: ${response.status}`);
+                    }
+                    const serverNotes = await response.json();
+
+                    for (const item of serverNotes) {
                         await addItem(item);
                     }
                     items = await getAllItems();
@@ -320,8 +326,8 @@ const app = Vue.createApp({
 
                 this.notes = items;
             } catch (error) {
-                console.error('Помилка роботи з IndexedDB:', error);
-                this.dbError = 'Не вдалося відкрити базу даних IndexedDB у браузері (можливо, увімкнено приватний режим).';
+                console.error('Помилка завантаження даних:', error);
+                this.dbError = 'Не вдалося завантажити конспекти з локального сервера (/api/notes).';
             }
         },
         async saveNote() {
