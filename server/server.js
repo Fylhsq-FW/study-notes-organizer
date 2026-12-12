@@ -30,7 +30,6 @@ app.get('/api/notes/:id', (req, res) => {
     res.json(note);
 });
 
-// Загальний обробник невідомих маршрутів API (Крок 10)
 app.use('/api', (req, res) => {
     res.status(404).json({ error: 'Ендпоінт API не знайдено' });
 });
