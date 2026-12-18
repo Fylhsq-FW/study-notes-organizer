@@ -24,9 +24,28 @@ app.get('/script.js', (req, res) => {
 app.get('/api/notes', (req, res) => {
     const { subject } = req.query;
 
-    if (subject) {
+    if (subject !== undefined) {
+        if (typeof subject !== 'string') {
+            return res.status(400).json({
+                error: 'Параметр subject має бути переданий одним рядком'
+            });
+        }
+
+        const trimmed = subject.trim();
+        if (!trimmed) {
+            return res.status(400).json({
+                error: 'Параметр subject не може бути порожнім'
+            });
+        }
+
+        if (trimmed.length > 100) {
+            return res.status(400).json({
+                error: 'Параметр subject занадто довгий'
+            });
+        }
+
         const filtered = notes.filter(
-            (note) => note.subject.toLowerCase() === subject.toLowerCase()
+            (note) => note.subject.toLowerCase() === trimmed.toLowerCase()
         );
         return res.json(filtered);
     }
@@ -35,6 +54,10 @@ app.get('/api/notes', (req, res) => {
 });
 
 app.get('/api/notes/:id', (req, res) => {
+    if (!/^[1-9]\d*$/.test(req.params.id)) {
+        return res.status(400).json({ error: 'Параметр id має бути додатним цілим числом' });
+    }
+
     const note = notes.find((item) => String(item.id) === req.params.id);
 
     if (!note) {
@@ -50,6 +73,11 @@ app.use('/api', (req, res) => {
 
 app.use((req, res) => {
     res.status(404).send('Not Found');
+});
+
+app.use((err, req, res, next) => {
+    console.error(err);
+    res.status(500).json({ error: 'Внутрішня помилка сервера' });
 });
 
 app.listen(PORT, () => {
