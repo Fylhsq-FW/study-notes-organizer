@@ -169,7 +169,7 @@ const NoteSummary = {
         >
             <h3>{{ note.title }}</h3>
             <p>Предмет: {{ note.subject }} ({{ note.pages }} стор.)</p>
-            <p v-if="note.text">{{ note.text }}</p>
+            <p v-if="note.text" v-html="note.text"></p>
             <p><small>Дата: {{ note.date }}</small></p>
             <p>{{ note.learned ? '✅ Вивчено' : '📖 Ще не вивчено' }}</p>
             <div style="margin-top: 8px; display: flex; gap: 8px; align-items: center;">
